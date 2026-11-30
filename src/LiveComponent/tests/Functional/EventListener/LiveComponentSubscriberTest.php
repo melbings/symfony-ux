@@ -545,7 +545,6 @@ final class LiveComponentSubscriberTest extends KernelTestCase
                 'body' => [
                     'data' => json_encode([
                         'props' => $dehydrated->getProps(),
-                        'args' => [],
                     ]),
                 ],
             ])
