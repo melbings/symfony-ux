@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
+use Symfony\UX\LiveComponent\EventListener\LiveComponentSubscriber;
 use Symfony\UX\TwigComponent\MountedComponent;
 
 /**
@@ -44,11 +46,24 @@ final class BatchActionController
             throw new BadRequestHttpException('Too many actions in batch.');
         }
 
-        foreach ($actions as $action) {
-            $name = $action['name'] ?? throw new BadRequestHttpException('Invalid JSON.');
+        $component = $_mounted_component->getComponent();
 
+        // check every action before the first one runs
+        foreach ($actions as $action) {
+            $name = $action['name'] ?? null;
+
+            if (!\is_string($name)) {
+                throw new BadRequestHttpException('Invalid JSON.');
+            }
+
+            if (!AsLiveComponent::isActionAllowed($component, $name)) {
+                throw LiveComponentSubscriber::createActionNotAllowedException($name, $component::class);
+            }
+        }
+
+        foreach ($actions as $action) {
             $subRequest = $request->duplicate(attributes: [
-                '_controller' => [$serviceId, $name],
+                '_controller' => [$serviceId, $action['name']],
                 '_component_action_args' => $action['args'] ?? [],
                 '_mounted_component' => $_mounted_component,
                 '_live_component' => $serviceId,

@@ -13,6 +13,7 @@ namespace Symfony\UX\LiveComponent\Tests\Functional\EventListener;
 
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\UX\LiveComponent\Tests\Fixtures\Component\Component2;
@@ -240,6 +241,16 @@ final class LiveComponentSubscriberTest extends KernelTestCase
             ->assertStatus(404)
             ->post($url.'/_batch', ['body' => ['data' => json_encode(['props' => $props, 'actions' => [['name' => 'increase']]])]])
             ->assertStatus(404)
+        ;
+    }
+
+    public function testCannotExecuteAnActionThatDoesNotExist(): void
+    {
+        $props = $this->dehydrateComponent($this->mountComponent('component2'))->getProps();
+
+        $this->browser()
+            ->expectException(NotFoundHttpException::class, 'The action "doesNotExist" either doesn\'t exist or is not allowed')
+            ->post('/_components/component2/doesNotExist', ['body' => ['data' => json_encode(['props' => $props])]])
         ;
     }
 
@@ -534,6 +545,7 @@ final class LiveComponentSubscriberTest extends KernelTestCase
                 'body' => [
                     'data' => json_encode([
                         'props' => $dehydrated->getProps(),
+                        'args' => [],
                     ]),
                 ],
             ])

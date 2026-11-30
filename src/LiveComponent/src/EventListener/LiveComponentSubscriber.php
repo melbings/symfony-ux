@@ -142,6 +142,10 @@ class LiveComponentSubscriber implements EventSubscriberInterface, ServiceSubscr
             return;
         }
 
+        if (!AsLiveComponent::isActionAllowed($metadata->getClass(), $action)) {
+            throw self::createActionNotAllowedException($action, $metadata->getClass());
+        }
+
         $request->attributes->set('_controller', \sprintf('%s::%s', $metadata->getServiceId(), $action));
     }
 
@@ -170,7 +174,7 @@ class LiveComponentSubscriber implements EventSubscriberInterface, ServiceSubscr
         }
 
         if (!$request->attributes->get('_component_default_action', false) && !AsLiveComponent::isActionAllowed($component, $action)) {
-            throw new NotFoundHttpException(\sprintf('The action "%s" either doesn\'t exist or is not allowed in "%s". Make sure it exist and has the LiveAction attribute above it.', $action, $component::class));
+            throw self::createActionNotAllowedException($action, $component::class);
         }
 
         $componentName = $request->attributes->get('_component_name') ?? $request->attributes->get('_mounted_component')->getName();
@@ -441,6 +445,11 @@ class LiveComponentSubscriber implements EventSubscriberInterface, ServiceSubscr
         );
 
         return $mountedComponent;
+    }
+
+    public static function createActionNotAllowedException(string $action, string $class): NotFoundHttpException
+    {
+        return new NotFoundHttpException(\sprintf('The action "%s" either doesn\'t exist or is not allowed in "%s". Make sure it exist and has the LiveAction attribute above it.', $action, $class));
     }
 
     private static function parseJsonFromQuery(Request $request, string $key): mixed

@@ -267,6 +267,72 @@ final class BatchActionControllerTest extends KernelTestCase
         ;
     }
 
+    public function testUnknownActionRejectsTheBatchBeforeAnyActionRuns(): void
+    {
+        $dehydrated = $this->dehydrateComponent($this->mountComponent('with_actions'));
+
+        $this->browser()
+            ->post('/_components/with_actions', [
+                'body' => [
+                    'data' => json_encode([
+                        'props' => $dehydrated->getProps(),
+                    ]),
+                ],
+            ])
+            ->assertSuccessful()
+            // the "redirect" action would end the batch with its redirect, if it ran before the check
+            ->expectException(NotFoundHttpException::class, 'The action "doesNotExist" either doesn\'t exist or is not allowed')
+            ->use(static function (Crawler $crawler, KernelBrowser $browser) {
+                $rootElement = $crawler->filter('ul')->first();
+                $liveProps = json_decode($rootElement->attr('data-live-props-value'), true);
+
+                $browser->post('/_components/with_actions/_batch', [
+                    'body' => [
+                        'data' => json_encode([
+                            'props' => $liveProps,
+                            'actions' => [
+                                ['name' => 'redirect'],
+                                ['name' => 'doesNotExist'],
+                            ],
+                        ]),
+                    ],
+                ]);
+            })
+        ;
+    }
+
+    public function testRejectsBatchWithNonStringActionName(): void
+    {
+        $dehydrated = $this->dehydrateComponent($this->mountComponent('with_actions'));
+
+        $this->browser()
+            ->post('/_components/with_actions', [
+                'body' => [
+                    'data' => json_encode([
+                        'props' => $dehydrated->getProps(),
+                    ]),
+                ],
+            ])
+            ->assertSuccessful()
+            ->expectException(BadRequestHttpException::class, 'Invalid JSON.')
+            ->use(static function (Crawler $crawler, KernelBrowser $browser) {
+                $rootElement = $crawler->filter('ul')->first();
+                $liveProps = json_decode($rootElement->attr('data-live-props-value'), true);
+
+                $browser->post('/_components/with_actions/_batch', [
+                    'body' => [
+                        'data' => json_encode([
+                            'props' => $liveProps,
+                            'actions' => [
+                                ['name' => 123],
+                            ],
+                        ]),
+                    ],
+                ]);
+            })
+        ;
+    }
+
     public function testAcceptsBatchAtMaxActions()
     {
         $dehydrated = $this->dehydrateComponent($this->mountComponent('with_actions'));
